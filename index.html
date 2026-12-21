@@ -41,12 +41,14 @@
     header {
       text-align: center;
       margin-bottom: 16px;
+      user-select: none;
     }
 
     header h1 {
       margin: 0;
       font-size: 1.5rem;
       letter-spacing: -0.02em;
+      cursor: pointer;
     }
 
     header p {
@@ -279,7 +281,7 @@
       margin-bottom: 10px;
     }
 
-    input[type="text"], select, textarea {
+    input[type="text"], input[type="number"], select, textarea {
       width: 100%;
       padding: 12px;
       border-radius: 10px;
@@ -383,13 +385,14 @@
 <body>
   <div class="container">
     <header>
-      <h1>Toada Music Quiz</h1>
-      <p>Festival Folclórico de Parintins • Modo AMQ</p>
+      <h1 id="app-title" onclick="registerSecretTap()">Toada Music Quiz</h1>
+      <p>Festival Folclórico de Parintins • Acervo: <span id="public-count">0</span> toadas</p>
     </header>
 
-    <div class="tabs" id="main-tabs">
+    <!-- ABA OCULTA DO CURADOR (Só aparece com ?admin=1 ou 5 toques no título) -->
+    <div class="tabs hidden" id="admin-tabs">
       <button class="tab-btn active" onclick="switchTab('config')">Configurar Jogo</button>
-      <button class="tab-btn" onclick="switchTab('catalog')">Catálogo (<span id="total-count">0</span>)</button>
+      <button class="tab-btn" onclick="switchTab('catalog')">Curador (<span id="total-count">0</span>)</button>
     </div>
 
     <!-- ABA 1: CONFIGURAÇÃO -->
@@ -438,13 +441,25 @@
         </div>
       </div>
 
+      <div class="card">
+        <p class="section-title">6. Época / Ano (Opcional)</p>
+        <div class="pill-group" id="era-group" style="margin-bottom:8px;">
+          <div class="pill selected" data-val="Todos" onclick="selectEra(this)">Todos os Anos</div>
+          <div class="pill" data-val="1990s" onclick="selectEra(this)">Anos 90</div>
+          <div class="pill" data-val="2000s" onclick="selectEra(this)">2000–2009</div>
+          <div class="pill" data-val="2010s" onclick="selectEra(this)">2010–2019</div>
+          <div class="pill" data-val="2020s" onclick="selectEra(this)">2020+</div>
+        </div>
+        <input type="number" id="year-filter" placeholder="Ou digite um ano específico (ex: 2013)" oninput="clearEraPills()">
+      </div>
+
       <button class="btn-primary" onclick="startGame()">Iniciar Rodada</button>
     </div>
 
-    <!-- ABA 2: CATÁLOGO / ADICIONAR TOADAS PELO IPHONE -->
+    <!-- ABA 2: CATÁLOGO SECRETO DO CURADOR -->
     <div id="tab-catalog" class="hidden">
       <div class="card">
-        <p class="section-title">Adicionar Toada pelo Link do YouTube</p>
+        <p class="section-title">Adicionar Toada ao Acervo</p>
         <div style="display:flex; flex-direction:column; gap:8px;">
           <input type="text" id="new-title" placeholder="Nome da toada (ex: Lamento de Raça)">
           <input type="text" id="new-url" placeholder="Cole o link do YouTube ou ID (11 letras)">
@@ -453,30 +468,31 @@
               <option value="Garantido">Boi Garantido</option>
               <option value="Caprichoso">Boi Caprichoso</option>
             </select>
-            <select id="new-diff">
-              <option value="Iniciante">Iniciante</option>
-              <option value="Fácil">Fácil</option>
-              <option value="Médio" selected>Médio</option>
-              <option value="Difícil">Difícil</option>
-              <option value="Especialista">Especialista</option>
-            </select>
+            <input type="number" id="new-year" placeholder="Ano (ex: 2013)">
           </div>
-          <input type="text" id="new-info" placeholder="Ano / Compositor / Álbum (opcional)">
-          <button class="btn-primary" onclick="addSong()">Salvar Toada no Jogo</button>
+          <select id="new-diff">
+            <option value="Iniciante">Iniciante (Clássico de arena)</option>
+            <option value="Fácil">Fácil</option>
+            <option value="Médio" selected>Médio</option>
+            <option value="Difícil">Difícil</option>
+            <option value="Especialista">Especialista (Lado B / Relíquia)</option>
+          </select>
+          <input type="text" id="new-info" placeholder="Compositor / Levantador / Álbum (opcional)">
+          <button class="btn-primary" onclick="addSong()">Salvar Toada no Rascunho</button>
         </div>
       </div>
 
       <div class="card">
-        <p class="section-title">Exportar para o GitHub (toadas.js)</p>
+        <p class="section-title">Publicar para Todos (GitHub)</p>
         <p style="font-size:0.82rem; color:var(--muted); margin-top:0;">
-          Depois de adicionar toadas aqui no iPhone, toque no botão abaixo para copiar o código pronto e colar no ficheiro <strong>toadas.js</strong> no GitHub.
+          Quando terminar de adicionar as toadas aqui, copie o código abaixo e cole no arquivo <strong>toadas.js</strong> no seu GitHub para liberar para todo mundo.
         </p>
         <button class="btn-secondary" onclick="copyCatalogCode()">Copiar código para toadas.js</button>
         <textarea id="export-box" rows="4" class="hidden" style="margin-top:8px; font-size:0.75rem;"></textarea>
       </div>
 
       <div class="card">
-        <p class="section-title">Toadas Cadastradas</p>
+        <p class="section-title">Toadas no Catálogo (<span id="list-count">0</span>)</p>
         <div id="catalog-list"></div>
       </div>
     </div>
@@ -547,7 +563,11 @@
   <script src="https://www.youtube.com/iframe_api"></script>
   <script>
     window.TOADAS_INICIAIS = window.TOADAS_INICIAIS || [];
-    const STORAGE_KEY = 'toada_quiz_custom_v1';
+    const STORAGE_KEY = 'toada_quiz_custom_v2';
+
+    let isAdmin = false;
+    let secretTaps = 0;
+    let secretTapTimer = null;
 
     let catalog = [];
     let player = null;
@@ -566,6 +586,29 @@
       timeLeft: 15,
       history: []
     };
+
+    function checkAdminMode() {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('admin') === '1' || params.get('curador') === '1') {
+        enableAdmin(false);
+      }
+    }
+
+    function registerSecretTap() {
+      secretTaps++;
+      clearTimeout(secretTapTimer);
+      secretTapTimer = setTimeout(() => { secretTaps = 0; }, 1500);
+      if (secretTaps >= 5) {
+        secretTaps = 0;
+        enableAdmin(true);
+      }
+    }
+
+    function enableAdmin(openCatalog) {
+      isAdmin = true;
+      document.getElementById('admin-tabs').classList.remove('hidden');
+      if (openCatalog) switchTab('catalog');
+    }
 
     function extrairYoutubeId(input) {
       if (!input) return '';
@@ -596,6 +639,7 @@
           map.set(id + '_' + normalizeText(item.titulo), {
             titulo: item.titulo.trim(),
             boi: item.boi || 'Garantido',
+            ano: item.ano ? parseInt(item.ano, 10) : null,
             dificuldade: item.dificuldade || 'Médio',
             info: item.info || '',
             youtubeId: id
@@ -608,6 +652,8 @@
 
     function renderCatalog() {
       document.getElementById('total-count').textContent = catalog.length;
+      document.getElementById('public-count').textContent = catalog.length;
+      document.getElementById('list-count').textContent = catalog.length;
       const list = document.getElementById('catalog-list');
       if (catalog.length === 0) {
         list.innerHTML = '<p style="color:var(--muted); font-size:0.85rem;">Nenhuma toada válida cadastrada ainda. Adicione links do YouTube acima!</p>';
@@ -616,7 +662,7 @@
       list.innerHTML = catalog.map((s, idx) => `
         <div class="song-row">
           <div>
-            <strong>${s.titulo}</strong><br>
+            <strong>${s.titulo}</strong> ${s.ano ? `<span style="color:var(--accent);">(${s.ano})</span>` : ''}<br>
             <span style="color:var(--muted); font-size:0.78rem;">${s.boi} • ${s.dificuldade} ${s.info ? '• ' + s.info : ''}</span>
           </div>
           <button class="del-btn" onclick="removeSong(${idx})">Remover</button>
@@ -628,6 +674,8 @@
       const titulo = document.getElementById('new-title').value.trim();
       const youtubeId = extrairYoutubeId(document.getElementById('new-url').value);
       const boi = document.getElementById('new-boi').value;
+      const anoRaw = document.getElementById('new-year').value.trim();
+      const ano = anoRaw ? parseInt(anoRaw, 10) : null;
       const dificuldade = document.getElementById('new-diff').value;
       const info = document.getElementById('new-info').value.trim();
 
@@ -638,14 +686,14 @@
 
       let saved = [];
       try { saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]'); } catch (e) {}
-      saved.push({ titulo, boi, dificuldade, info, youtubeId });
+      saved.push({ titulo, boi, ano, dificuldade, info, youtubeId });
       localStorage.setItem(STORAGE_KEY, JSON.stringify(saved));
 
       document.getElementById('new-title').value = '';
       document.getElementById('new-url').value = '';
       document.getElementById('new-info').value = '';
       loadCatalog();
-      alert('Toada adicionada!');
+      alert('Toada salva! Lembre-se de exportar para o toadas.js quando terminar o lote.');
     }
 
     function removeSong(idx) {
@@ -665,7 +713,7 @@
       box.classList.remove('hidden');
       box.select();
       if (navigator.clipboard) navigator.clipboard.writeText(code);
-      alert('Código copiado! Agora é só colar no ficheiro toadas.js no GitHub.');
+      alert('Código copiado! Cole no arquivo toadas.js no GitHub para publicar para todos.');
     }
 
     function switchTab(tab) {
@@ -679,6 +727,20 @@
     function selectSingle(groupId, el) {
       document.querySelectorAll('#' + groupId + ' .pill').forEach(p => p.classList.remove('selected'));
       el.classList.add('selected');
+    }
+
+    function selectEra(el) {
+      selectSingle('era-group', el);
+      document.getElementById('year-filter').value = '';
+    }
+
+    function clearEraPills() {
+      const val = document.getElementById('year-filter').value.trim();
+      if (val) {
+        document.querySelectorAll('#era-group .pill').forEach(p => p.classList.remove('selected'));
+      } else {
+        document.querySelector('#era-group .pill[data-val="Todos"]').classList.add('selected');
+      }
     }
 
     function toggleMulti(el) {
@@ -719,22 +781,37 @@
       }
     }
 
+    function matchEraFilter(songYear, eraVal, exactYear) {
+      if (exactYear) return songYear === exactYear;
+      if (!eraVal || eraVal === 'Todos') return true;
+      if (!songYear) return false;
+      if (eraVal === '1990s') return songYear >= 1990 && songYear <= 1999;
+      if (eraVal === '2000s') return songYear >= 2000 && songYear <= 2009;
+      if (eraVal === '2010s') return songYear >= 2010 && songYear <= 2019;
+      if (eraVal === '2020s') return songYear >= 2020;
+      return true;
+    }
+
     function startGame() {
       const boiSel = document.querySelector('#boi-group .pill.selected').dataset.val;
       const modeSel = document.querySelector('#mode-group .pill.selected').dataset.val;
       const diffs = Array.from(document.querySelectorAll('#diff-group .pill.selected')).map(p => p.dataset.val);
+      const eraPill = document.querySelector('#era-group .pill.selected');
+      const eraVal = eraPill ? eraPill.dataset.val : 'Todos';
+      const exactYearRaw = document.getElementById('year-filter').value.trim();
+      const exactYear = exactYearRaw ? parseInt(exactYearRaw, 10) : null;
       const clipTime = parseInt(document.getElementById('time-slider').value, 10);
       const maxRounds = parseInt(document.getElementById('rounds-slider').value, 10);
 
       let filtered = catalog.filter(s => {
         const matchBoi = boiSel === 'Todos' || s.boi === boiSel;
         const matchDiff = diffs.includes(s.dificuldade);
-        return matchBoi && matchDiff;
+        const matchYear = matchEraFilter(s.ano, eraVal, exactYear);
+        return matchBoi && matchDiff && matchYear;
       });
 
       if (filtered.length === 0) {
-        alert('Nenhuma toada encontrada com esses filtros. Adicione toadas na aba Catálogo ou marque mais dificuldades.');
-        switchTab('catalog');
+        alert('Nenhuma toada encontrada com esses filtros. Tente marcar mais dificuldades ou anos.');
         return;
       }
 
@@ -753,7 +830,7 @@
         history: []
       };
 
-      document.getElementById('main-tabs').classList.add('hidden');
+      document.getElementById('admin-tabs').classList.add('hidden');
       document.getElementById('tab-config').classList.add('hidden');
       document.getElementById('tab-catalog').classList.add('hidden');
       document.getElementById('end-screen').classList.add('hidden');
@@ -841,7 +918,7 @@
 
       sugBox.innerHTML = matches.map(m => `
         <div class="suggestion-item" onclick="pickSuggestion('${m.titulo.replace(/'/g, "\\'")}')">
-          ${m.titulo} <small style="color:var(--muted);">(${m.boi})</small>
+          ${m.titulo} <small style="color:var(--muted);">(${m.boi}${m.ano ? ' • ' + m.ano : ''})</small>
         </div>
       `).join('');
       sugBox.classList.remove('hidden');
@@ -895,14 +972,14 @@
       card.className = 'reveal-card ' + (isCorrect ? 'right' : 'wrong');
 
       const boiTag = document.getElementById('rev-boi');
-      boiTag.textContent = 'Boi ' + current.boi;
+      boiTag.textContent = 'Boi ' + current.boi + (current.ano ? ' • ' + current.ano : '');
       boiTag.className = 'boi-tag ' + current.boi;
 
       document.getElementById('rev-title').textContent = current.titulo;
       document.getElementById('rev-info').textContent = `${current.dificuldade}${current.info ? ' • ' + current.info : ''}`;
       document.getElementById('rev-status').textContent = isCorrect
-        ? 'Acertaste! +1 ponto'
-        : `Errou${gameState.chosenGuess ? ' (Teu palpite: ' + gameState.chosenGuess + ')' : ' (Sem palpite)'}`;
+        ? 'Acertou! +1 ponto'
+        : `Errou${gameState.chosenGuess ? ' (Seu palpite: ' + gameState.chosenGuess + ')' : ' (Sem palpite)'}`;
     }
 
     function nextRound() {
@@ -926,7 +1003,7 @@
         <div class="song-row">
           <div>
             <strong>${h.song.titulo}</strong><br>
-            <span style="color:var(--muted); font-size:0.78rem;">Boi ${h.song.boi} • ${h.song.dificuldade}</span>
+            <span style="color:var(--muted); font-size:0.78rem;">Boi ${h.song.boi}${h.song.ano ? ' • ' + h.song.ano : ''} • ${h.song.dificuldade}</span>
           </div>
           <span style="font-weight:700; color:${h.correct ? 'var(--success)' : 'var(--danger)'};">
             ${h.correct ? 'Acertou' : 'Errou'}
@@ -941,10 +1018,13 @@
 
       document.getElementById('game-screen').classList.add('hidden');
       document.getElementById('end-screen').classList.add('hidden');
-      document.getElementById('main-tabs').classList.remove('hidden');
+      if (isAdmin) {
+        document.getElementById('admin-tabs').classList.remove('hidden');
+      }
       switchTab('config');
     }
 
+    checkAdminMode();
     loadCatalog();
   </script>
 </body>
