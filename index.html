@@ -1,0 +1,951 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Toada Music Quiz — Parintins</title>
+  <style>
+    :root {
+      --bg: #0f1117;
+      --card: #181b24;
+      --card-2: #222634;
+      --border: #2e3446;
+      --text: #f3f4f6;
+      --muted: #9ca3af;
+      --garantido: #e11d48;
+      --caprichoso: #2563eb;
+      --accent: #f59e0b;
+      --success: #10b981;
+      --danger: #ef4444;
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 16px;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 540px;
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 16px;
+    }
+
+    header h1 {
+      margin: 0;
+      font-size: 1.5rem;
+      letter-spacing: -0.02em;
+    }
+
+    header p {
+      margin: 4px 0 0;
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+
+    .tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+
+    .tab-btn {
+      background: var(--card);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      padding: 10px;
+      border-radius: 10px;
+      font-weight: 600;
+      font-size: 0.9rem;
+      cursor: pointer;
+    }
+
+    .tab-btn.active {
+      background: var(--card-2);
+      color: var(--text);
+      border-color: var(--accent);
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+      margin-bottom: 14px;
+    }
+
+    .section-title {
+      font-size: 0.8rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      margin: 0 0 10px;
+      font-weight: 700;
+    }
+
+    .pill-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .pill {
+      background: var(--card-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 8px 12px;
+      border-radius: 8px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .pill.selected {
+      background: var(--accent);
+      color: #111;
+      border-color: var(--accent);
+    }
+
+    .pill.selected.garantido {
+      background: var(--garantido);
+      color: #fff;
+      border-color: var(--garantido);
+    }
+
+    .pill.selected.caprichoso {
+      background: var(--caprichoso);
+      color: #fff;
+      border-color: var(--caprichoso);
+    }
+
+    .slider-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    input[type="range"] {
+      flex: 1;
+      accent-color: var(--accent);
+    }
+
+    .badge-val {
+      background: var(--card-2);
+      border: 1px solid var(--border);
+      padding: 4px 10px;
+      border-radius: 8px;
+      font-weight: 700;
+      min-width: 52px;
+      text-align: center;
+      font-size: 0.9rem;
+    }
+
+    .btn-primary {
+      width: 100%;
+      padding: 14px;
+      border: none;
+      border-radius: 12px;
+      background: linear-gradient(135deg, var(--garantido), var(--caprichoso));
+      color: #fff;
+      font-size: 1rem;
+      font-weight: 700;
+      cursor: pointer;
+      margin-top: 6px;
+    }
+
+    .btn-secondary {
+      width: 100%;
+      padding: 12px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--card-2);
+      color: var(--text);
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      margin-top: 8px;
+    }
+
+    .hidden { display: none !important; }
+
+    /* Tela de Jogo */
+    .hud {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+      font-weight: 700;
+      font-size: 0.95rem;
+    }
+
+    .timer-bar-bg {
+      width: 100%;
+      height: 10px;
+      background: var(--card-2);
+      border-radius: 99px;
+      overflow: hidden;
+      margin-bottom: 14px;
+    }
+
+    .timer-bar-fill {
+      height: 100%;
+      width: 100%;
+      background: var(--accent);
+      transition: width 0.1s linear;
+    }
+
+    .stage-box {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      background: #090b10;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      margin-bottom: 14px;
+    }
+
+    #yt-wrapper {
+      width: 100%;
+      height: 100%;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.3s ease;
+    }
+
+    #yt-wrapper.revealed {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    #yt-player {
+      width: 100%;
+      height: 100%;
+    }
+
+    #curtain {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at center, #1e2230 0%, #0b0d13 100%);
+      text-align: center;
+      padding: 16px;
+      z-index: 2;
+    }
+
+    .equalizer {
+      display: flex;
+      gap: 5px;
+      height: 32px;
+      align-items: flex-end;
+      margin-bottom: 10px;
+    }
+
+    .equalizer span {
+      width: 6px;
+      background: var(--accent);
+      border-radius: 3px;
+      animation: bounce 0.8s infinite ease-in-out;
+    }
+
+    .equalizer span:nth-child(2) { animation-delay: 0.15s; background: var(--garantido); }
+    .equalizer span:nth-child(3) { animation-delay: 0.3s; background: var(--caprichoso); }
+    .equalizer span:nth-child(4) { animation-delay: 0.45s; }
+
+    @keyframes bounce {
+      0%, 100% { height: 8px; }
+      50% { height: 32px; }
+    }
+
+    .input-box {
+      position: relative;
+      margin-bottom: 10px;
+    }
+
+    input[type="text"], select, textarea {
+      width: 100%;
+      padding: 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--card-2);
+      color: var(--text);
+      font-size: 16px;
+    }
+
+    .suggestions {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 100%;
+      background: #1f2433;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      max-height: 180px;
+      overflow-y: auto;
+      z-index: 10;
+      margin-top: 4px;
+    }
+
+    .suggestion-item {
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+      cursor: pointer;
+      font-size: 0.9rem;
+    }
+
+    .suggestion-item:last-child { border-bottom: none; }
+
+    .mc-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .mc-btn {
+      text-align: left;
+      padding: 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--card-2);
+      color: var(--text);
+      font-size: 0.92rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .mc-btn.chosen {
+      border-color: var(--accent);
+      background: #2c281c;
+    }
+
+    .reveal-card {
+      padding: 14px;
+      border-radius: 12px;
+      background: var(--card-2);
+      border-left: 5px solid var(--accent);
+      margin-bottom: 12px;
+    }
+
+    .reveal-card.right { border-left-color: var(--success); }
+    .reveal-card.wrong { border-left-color: var(--danger); }
+
+    .boi-tag {
+      display: inline-block;
+      padding: 3px 8px;
+      border-radius: 6px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      margin-bottom: 6px;
+    }
+
+    .boi-tag.Garantido { background: var(--garantido); color: #fff; }
+    .boi-tag.Caprichoso { background: var(--caprichoso); color: #fff; }
+
+    .song-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px 0;
+      border-bottom: 1px solid var(--border);
+      font-size: 0.85rem;
+      gap: 8px;
+    }
+
+    .del-btn {
+      background: var(--danger);
+      color: #fff;
+      border: none;
+      border-radius: 6px;
+      padding: 4px 8px;
+      font-size: 0.75rem;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>Toada Music Quiz</h1>
+      <p>Festival Folclórico de Parintins • Modo AMQ</p>
+    </header>
+
+    <div class="tabs" id="main-tabs">
+      <button class="tab-btn active" onclick="switchTab('config')">Configurar Jogo</button>
+      <button class="tab-btn" onclick="switchTab('catalog')">Catálogo (<span id="total-count">0</span>)</button>
+    </div>
+
+    <!-- ABA 1: CONFIGURAÇÃO -->
+    <div id="tab-config">
+      <div class="card">
+        <p class="section-title">1. Boi</p>
+        <div class="pill-group" id="boi-group">
+          <div class="pill selected" data-val="Todos" onclick="selectSingle('boi-group', this)">Ambos os Bois</div>
+          <div class="pill garantido" data-val="Garantido" onclick="selectSingle('boi-group', this)">Boi Garantido</div>
+          <div class="pill caprichoso" data-val="Caprichoso" onclick="selectSingle('boi-group', this)">Boi Caprichoso</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <p class="section-title">2. Modo de Resposta</p>
+        <div class="pill-group" id="mode-group">
+          <div class="pill selected" data-val="typing" onclick="selectSingle('mode-group', this)">Digitando (Autocompletar)</div>
+          <div class="pill" data-val="mc" onclick="selectSingle('mode-group', this)">Múltipla Escolha</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <p class="section-title">3. Tempo do Trecho (Hora de Adivinhar)</p>
+        <div class="slider-row">
+          <input type="range" id="time-slider" min="5" max="30" step="5" value="15" oninput="document.getElementById('time-val').textContent = this.value + 's'">
+          <span class="badge-val" id="time-val">15s</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <p class="section-title">4. Número de Toadas</p>
+        <div class="slider-row">
+          <input type="range" id="rounds-slider" min="3" max="30" step="1" value="10" oninput="document.getElementById('rounds-val').textContent = this.value">
+          <span class="badge-val" id="rounds-val">10</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <p class="section-title">5. Dificuldade da Toada</p>
+        <div class="pill-group" id="diff-group">
+          <div class="pill selected" data-val="Iniciante" onclick="toggleMulti(this)">Iniciante</div>
+          <div class="pill selected" data-val="Fácil" onclick="toggleMulti(this)">Fácil</div>
+          <div class="pill selected" data-val="Médio" onclick="toggleMulti(this)">Médio</div>
+          <div class="pill selected" data-val="Difícil" onclick="toggleMulti(this)">Difícil</div>
+          <div class="pill selected" data-val="Especialista" onclick="toggleMulti(this)">Especialista</div>
+        </div>
+      </div>
+
+      <button class="btn-primary" onclick="startGame()">Iniciar Rodada</button>
+    </div>
+
+    <!-- ABA 2: CATÁLOGO / ADICIONAR TOADAS PELO IPHONE -->
+    <div id="tab-catalog" class="hidden">
+      <div class="card">
+        <p class="section-title">Adicionar Toada pelo Link do YouTube</p>
+        <div style="display:flex; flex-direction:column; gap:8px;">
+          <input type="text" id="new-title" placeholder="Nome da toada (ex: Lamento de Raça)">
+          <input type="text" id="new-url" placeholder="Cole o link do YouTube ou ID (11 letras)">
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+            <select id="new-boi">
+              <option value="Garantido">Boi Garantido</option>
+              <option value="Caprichoso">Boi Caprichoso</option>
+            </select>
+            <select id="new-diff">
+              <option value="Iniciante">Iniciante</option>
+              <option value="Fácil">Fácil</option>
+              <option value="Médio" selected>Médio</option>
+              <option value="Difícil">Difícil</option>
+              <option value="Especialista">Especialista</option>
+            </select>
+          </div>
+          <input type="text" id="new-info" placeholder="Ano / Compositor / Álbum (opcional)">
+          <button class="btn-primary" onclick="addSong()">Salvar Toada no Jogo</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <p class="section-title">Exportar para o GitHub (toadas.js)</p>
+        <p style="font-size:0.82rem; color:var(--muted); margin-top:0;">
+          Depois de adicionar toadas aqui no iPhone, toque no botão abaixo para copiar o código pronto e colar no ficheiro <strong>toadas.js</strong> no GitHub.
+        </p>
+        <button class="btn-secondary" onclick="copyCatalogCode()">Copiar código para toadas.js</button>
+        <textarea id="export-box" rows="4" class="hidden" style="margin-top:8px; font-size:0.75rem;"></textarea>
+      </div>
+
+      <div class="card">
+        <p class="section-title">Toadas Cadastradas</p>
+        <div id="catalog-list"></div>
+      </div>
+    </div>
+
+    <!-- TELA DO QUIZ -->
+    <div id="game-screen" class="hidden">
+      <div class="hud">
+        <span id="hud-round">Toada 1 / 10</span>
+        <span id="hud-timer">15.0s</span>
+        <span id="hud-score">Pontos: 0</span>
+      </div>
+
+      <div class="timer-bar-bg">
+        <div class="timer-bar-fill" id="timer-fill"></div>
+      </div>
+
+      <div class="stage-box">
+        <div id="curtain">
+          <div class="equalizer">
+            <span></span><span></span><span></span><span></span>
+          </div>
+          <strong id="curtain-msg">Carregando trecho...</strong>
+          <small style="color:var(--muted); margin-top:4px;">Vídeo e título ocultos até o fim do tempo</small>
+          <button class="btn-secondary" id="manual-play-btn" style="max-width:200px; margin-top:12px;" onclick="forcePlay()">Tocar / Repetir Som</button>
+        </div>
+        <div id="yt-wrapper">
+          <div id="yt-player"></div>
+        </div>
+      </div>
+
+      <!-- ÁREA DE RESPOSTA -->
+      <div id="answer-area">
+        <div id="typing-area" class="input-box">
+          <input type="text" id="guess-input" placeholder="Digite o nome da toada..." autocomplete="off" oninput="onTypeGuess()">
+          <div id="suggestions" class="suggestions hidden"></div>
+        </div>
+
+        <div id="mc-area" class="mc-grid hidden"></div>
+
+        <button class="btn-primary" onclick="submitEarly()">Confirmar Palpite</button>
+      </div>
+
+      <!-- ÁREA DE REVELAÇÃO -->
+      <div id="reveal-area" class="hidden">
+        <div class="reveal-card" id="reveal-card">
+          <span class="boi-tag" id="rev-boi">Garantido</span>
+          <div style="font-size:1.1rem; font-weight:700;" id="rev-title">Nome da Toada</div>
+          <div style="font-size:0.85rem; color:var(--muted); margin-top:2px;" id="rev-info"></div>
+          <div style="font-size:0.9rem; font-weight:700; margin-top:8px;" id="rev-status"></div>
+        </div>
+        <button class="btn-primary" onclick="nextRound()">Próxima Toada</button>
+        <button class="btn-secondary" onclick="quitGame()">Encerrar Partida</button>
+      </div>
+    </div>
+
+    <!-- TELA FINAL -->
+    <div id="end-screen" class="hidden">
+      <div class="card" style="text-align:center;">
+        <h2 style="margin-top:0;">Fim de Jogo!</h2>
+        <p style="font-size:1.3rem; font-weight:700; color:var(--accent);" id="final-score">0 / 10 acertos</p>
+        <div id="summary-list" style="text-align:left; margin:14px 0;"></div>
+        <button class="btn-primary" onclick="quitGame()">Voltar ao Menu</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="toadas.js"></script>
+  <script src="https://www.youtube.com/iframe_api"></script>
+  <script>
+    window.TOADAS_INICIAIS = window.TOADAS_INICIAIS || [];
+    const STORAGE_KEY = 'toada_quiz_custom_v1';
+
+    let catalog = [];
+    let player = null;
+    let ytReady = false;
+
+    let gameState = {
+      pool: [],
+      index: 0,
+      score: 0,
+      clipTime: 15,
+      mode: 'typing',
+      chosenGuess: '',
+      revealed: false,
+      hasSeeked: false,
+      timerId: null,
+      timeLeft: 15,
+      history: []
+    };
+
+    function extrairYoutubeId(input) {
+      if (!input) return '';
+      const str = input.trim();
+      if (/^[a-zA-Z0-9_-]{11}$/.test(str)) return str;
+      const m = str.match(/(?:v=|youtu\.be\/|embed\/|shorts\/)([a-zA-Z0-9_-]{11})/);
+      return m ? m[1] : '';
+    }
+
+    function normalizeText(str) {
+      return (str || '')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase()
+        .trim();
+    }
+
+    function loadCatalog() {
+      let saved = [];
+      try {
+        saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+      } catch (e) { saved = []; }
+
+      const map = new Map();
+      [...window.TOADAS_INICIAIS, ...saved].forEach(item => {
+        const id = extrairYoutubeId(item.youtubeId || item.url);
+        if (id && item.titulo) {
+          map.set(id + '_' + normalizeText(item.titulo), {
+            titulo: item.titulo.trim(),
+            boi: item.boi || 'Garantido',
+            dificuldade: item.dificuldade || 'Médio',
+            info: item.info || '',
+            youtubeId: id
+          });
+        }
+      });
+      catalog = Array.from(map.values());
+      renderCatalog();
+    }
+
+    function renderCatalog() {
+      document.getElementById('total-count').textContent = catalog.length;
+      const list = document.getElementById('catalog-list');
+      if (catalog.length === 0) {
+        list.innerHTML = '<p style="color:var(--muted); font-size:0.85rem;">Nenhuma toada válida cadastrada ainda. Adicione links do YouTube acima!</p>';
+        return;
+      }
+      list.innerHTML = catalog.map((s, idx) => `
+        <div class="song-row">
+          <div>
+            <strong>${s.titulo}</strong><br>
+            <span style="color:var(--muted); font-size:0.78rem;">${s.boi} • ${s.dificuldade} ${s.info ? '• ' + s.info : ''}</span>
+          </div>
+          <button class="del-btn" onclick="removeSong(${idx})">Remover</button>
+        </div>
+      `).join('');
+    }
+
+    function addSong() {
+      const titulo = document.getElementById('new-title').value.trim();
+      const youtubeId = extrairYoutubeId(document.getElementById('new-url').value);
+      const boi = document.getElementById('new-boi').value;
+      const dificuldade = document.getElementById('new-diff').value;
+      const info = document.getElementById('new-info').value.trim();
+
+      if (!titulo || !youtubeId) {
+        alert('Preencha o nome da toada e um link válido do YouTube.');
+        return;
+      }
+
+      let saved = [];
+      try { saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]'); } catch (e) {}
+      saved.push({ titulo, boi, dificuldade, info, youtubeId });
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(saved));
+
+      document.getElementById('new-title').value = '';
+      document.getElementById('new-url').value = '';
+      document.getElementById('new-info').value = '';
+      loadCatalog();
+      alert('Toada adicionada!');
+    }
+
+    function removeSong(idx) {
+      const target = catalog[idx];
+      let saved = [];
+      try { saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]'); } catch (e) {}
+      saved = saved.filter(s => !(s.youtubeId === target.youtubeId && s.titulo === target.titulo));
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(saved));
+      catalog.splice(idx, 1);
+      renderCatalog();
+    }
+
+    function copyCatalogCode() {
+      const code = 'window.TOADAS_INICIAIS = ' + JSON.stringify(catalog, null, 2) + ';\n';
+      const box = document.getElementById('export-box');
+      box.value = code;
+      box.classList.remove('hidden');
+      box.select();
+      if (navigator.clipboard) navigator.clipboard.writeText(code);
+      alert('Código copiado! Agora é só colar no ficheiro toadas.js no GitHub.');
+    }
+
+    function switchTab(tab) {
+      document.querySelectorAll('.tab-btn').forEach((b, i) => {
+        b.classList.toggle('active', (tab === 'config' && i === 0) || (tab === 'catalog' && i === 1));
+      });
+      document.getElementById('tab-config').classList.toggle('hidden', tab !== 'config');
+      document.getElementById('tab-catalog').classList.toggle('hidden', tab !== 'catalog');
+    }
+
+    function selectSingle(groupId, el) {
+      document.querySelectorAll('#' + groupId + ' .pill').forEach(p => p.classList.remove('selected'));
+      el.classList.add('selected');
+    }
+
+    function toggleMulti(el) {
+      el.classList.toggle('selected');
+    }
+
+    function onYouTubeIframeAPIReady() {
+      player = new YT.Player('yt-player', {
+        height: '100%',
+        width: '100%',
+        playerVars: {
+          playsinline: 1,
+          controls: 1,
+          rel: 0,
+          modestbranding: 1
+        },
+        events: {
+          onReady: () => { ytReady = true; },
+          onStateChange: onPlayerStateChange
+        }
+      });
+    }
+
+    function onPlayerStateChange(event) {
+      if (event.data === YT.PlayerState.PLAYING && !gameState.revealed) {
+        document.getElementById('curtain-msg').textContent = 'Tocando trecho! Qual é a toada?';
+        if (!gameState.hasSeeked) {
+          gameState.hasSeeked = true;
+          const dur = player.getDuration();
+          if (dur && dur > gameState.clipTime + 25) {
+            const minS = 12;
+            const maxS = Math.max(minS + 1, Math.floor(dur - gameState.clipTime - 12));
+            const randStart = Math.floor(Math.random() * (maxS - minS + 1)) + minS;
+            player.seekTo(randStart, true);
+          }
+          startCountdown();
+        }
+      }
+    }
+
+    function startGame() {
+      const boiSel = document.querySelector('#boi-group .pill.selected').dataset.val;
+      const modeSel = document.querySelector('#mode-group .pill.selected').dataset.val;
+      const diffs = Array.from(document.querySelectorAll('#diff-group .pill.selected')).map(p => p.dataset.val);
+      const clipTime = parseInt(document.getElementById('time-slider').value, 10);
+      const maxRounds = parseInt(document.getElementById('rounds-slider').value, 10);
+
+      let filtered = catalog.filter(s => {
+        const matchBoi = boiSel === 'Todos' || s.boi === boiSel;
+        const matchDiff = diffs.includes(s.dificuldade);
+        return matchBoi && matchDiff;
+      });
+
+      if (filtered.length === 0) {
+        alert('Nenhuma toada encontrada com esses filtros. Adicione toadas na aba Catálogo ou marque mais dificuldades.');
+        switchTab('catalog');
+        return;
+      }
+
+      filtered.sort(() => Math.random() - 0.5);
+      gameState = {
+        pool: filtered.slice(0, maxRounds),
+        index: 0,
+        score: 0,
+        clipTime,
+        mode: modeSel,
+        chosenGuess: '',
+        revealed: false,
+        hasSeeked: false,
+        timerId: null,
+        timeLeft: clipTime,
+        history: []
+      };
+
+      document.getElementById('main-tabs').classList.add('hidden');
+      document.getElementById('tab-config').classList.add('hidden');
+      document.getElementById('tab-catalog').classList.add('hidden');
+      document.getElementById('end-screen').classList.add('hidden');
+      document.getElementById('game-screen').classList.remove('hidden');
+
+      loadRound();
+    }
+
+    function loadRound() {
+      clearInterval(gameState.timerId);
+      const current = gameState.pool[gameState.index];
+      gameState.revealed = false;
+      gameState.hasSeeked = false;
+      gameState.chosenGuess = '';
+      gameState.timeLeft = gameState.clipTime;
+
+      document.getElementById('hud-round').textContent = `Toada ${gameState.index + 1} / ${gameState.pool.length}`;
+      document.getElementById('hud-score').textContent = `Pontos: ${gameState.score}`;
+      document.getElementById('hud-timer').textContent = `${gameState.clipTime.toFixed(1)}s`;
+      document.getElementById('timer-fill').style.width = '100%';
+
+      document.getElementById('curtain').classList.remove('hidden');
+      document.getElementById('curtain-msg').textContent = 'Toque em "Tocar Som" se não iniciar sozinho';
+      document.getElementById('yt-wrapper').classList.remove('revealed');
+      document.getElementById('answer-area').classList.remove('hidden');
+      document.getElementById('reveal-area').classList.add('hidden');
+
+      if (gameState.mode === 'typing') {
+        document.getElementById('typing-area').classList.remove('hidden');
+        document.getElementById('mc-area').classList.add('hidden');
+        const inp = document.getElementById('guess-input');
+        inp.value = '';
+        document.getElementById('suggestions').classList.add('hidden');
+      } else {
+        document.getElementById('typing-area').classList.add('hidden');
+        document.getElementById('mc-area').classList.remove('hidden');
+        buildMultipleChoice(current);
+      }
+
+      if (ytReady && player) {
+        player.loadVideoById(current.youtubeId);
+      }
+    }
+
+    function forcePlay() {
+      if (ytReady && player) {
+        player.playVideo();
+      }
+    }
+
+    function startCountdown() {
+      clearInterval(gameState.timerId);
+      gameState.timerId = setInterval(() => {
+        gameState.timeLeft = Math.max(0, gameState.timeLeft - 0.1);
+        document.getElementById('hud-timer').textContent = gameState.timeLeft.toFixed(1) + 's';
+        const pct = (gameState.timeLeft / gameState.clipTime) * 100;
+        document.getElementById('timer-fill').style.width = pct + '%';
+
+        if (gameState.timeLeft <= 0) {
+          clearInterval(gameState.timerId);
+          revealRound();
+        }
+      }, 100);
+    }
+
+    function onTypeGuess() {
+      const val = document.getElementById('guess-input').value;
+      gameState.chosenGuess = val;
+      const norm = normalizeText(val);
+      const sugBox = document.getElementById('suggestions');
+
+      if (!norm) {
+        sugBox.classList.add('hidden');
+        return;
+      }
+
+      const matches = catalog
+        .filter(s => normalizeText(s.titulo).includes(norm))
+        .slice(0, 6);
+
+      if (matches.length === 0) {
+        sugBox.classList.add('hidden');
+        return;
+      }
+
+      sugBox.innerHTML = matches.map(m => `
+        <div class="suggestion-item" onclick="pickSuggestion('${m.titulo.replace(/'/g, "\\'")}')">
+          ${m.titulo} <small style="color:var(--muted);">(${m.boi})</small>
+        </div>
+      `).join('');
+      sugBox.classList.remove('hidden');
+    }
+
+    function pickSuggestion(title) {
+      document.getElementById('guess-input').value = title;
+      gameState.chosenGuess = title;
+      document.getElementById('suggestions').classList.add('hidden');
+    }
+
+    function buildMultipleChoice(correctSong) {
+      const others = catalog.filter(s => s.titulo !== correctSong.titulo).sort(() => Math.random() - 0.5);
+      const options = [correctSong, ...others.slice(0, 3)].sort(() => Math.random() - 0.5);
+      const mcArea = document.getElementById('mc-area');
+      mcArea.innerHTML = options.map(opt => `
+        <button class="mc-btn" onclick="pickMc(this, '${opt.titulo.replace(/'/g, "\\'")}')">${opt.titulo}</button>
+      `).join('');
+    }
+
+    function pickMc(btn, title) {
+      document.querySelectorAll('.mc-btn').forEach(b => b.classList.remove('chosen'));
+      btn.classList.add('chosen');
+      gameState.chosenGuess = title;
+    }
+
+    function submitEarly() {
+      clearInterval(gameState.timerId);
+      revealRound();
+    }
+
+    function revealRound() {
+      if (gameState.revealed) return;
+      gameState.revealed = true;
+
+      const current = gameState.pool[gameState.index];
+      const userGuess = normalizeText(gameState.chosenGuess);
+      const rightTitle = normalizeText(current.titulo);
+      const isCorrect = userGuess.length > 0 && userGuess === rightTitle;
+
+      if (isCorrect) gameState.score++;
+      gameState.history.push({ song: current, correct: isCorrect, guess: gameState.chosenGuess });
+
+      document.getElementById('hud-score').textContent = `Pontos: ${gameState.score}`;
+      document.getElementById('curtain').classList.add('hidden');
+      document.getElementById('yt-wrapper').classList.add('revealed');
+      document.getElementById('answer-area').classList.add('hidden');
+      document.getElementById('reveal-area').classList.remove('hidden');
+
+      const card = document.getElementById('reveal-card');
+      card.className = 'reveal-card ' + (isCorrect ? 'right' : 'wrong');
+
+      const boiTag = document.getElementById('rev-boi');
+      boiTag.textContent = 'Boi ' + current.boi;
+      boiTag.className = 'boi-tag ' + current.boi;
+
+      document.getElementById('rev-title').textContent = current.titulo;
+      document.getElementById('rev-info').textContent = `${current.dificuldade}${current.info ? ' • ' + current.info : ''}`;
+      document.getElementById('rev-status').textContent = isCorrect
+        ? 'Acertaste! +1 ponto'
+        : `Errou${gameState.chosenGuess ? ' (Teu palpite: ' + gameState.chosenGuess + ')' : ' (Sem palpite)'}`;
+    }
+
+    function nextRound() {
+      gameState.index++;
+      if (gameState.index >= gameState.pool.length) {
+        endGame();
+      } else {
+        loadRound();
+      }
+    }
+
+    function endGame() {
+      clearInterval(gameState.timerId);
+      if (ytReady && player) player.stopVideo();
+
+      document.getElementById('game-screen').classList.add('hidden');
+      document.getElementById('end-screen').classList.remove('hidden');
+      document.getElementById('final-score').textContent = `${gameState.score} / ${gameState.pool.length} acertos`;
+
+      document.getElementById('summary-list').innerHTML = gameState.history.map(h => `
+        <div class="song-row">
+          <div>
+            <strong>${h.song.titulo}</strong><br>
+            <span style="color:var(--muted); font-size:0.78rem;">Boi ${h.song.boi} • ${h.song.dificuldade}</span>
+          </div>
+          <span style="font-weight:700; color:${h.correct ? 'var(--success)' : 'var(--danger)'};">
+            ${h.correct ? 'Acertou' : 'Errou'}
+          </span>
+        </div>
+      `).join('');
+    }
+
+    function quitGame() {
+      clearInterval(gameState.timerId);
+      if (ytReady && player) player.stopVideo();
+
+      document.getElementById('game-screen').classList.add('hidden');
+      document.getElementById('end-screen').classList.add('hidden');
+      document.getElementById('main-tabs').classList.remove('hidden');
+      switchTab('config');
+    }
+
+    loadCatalog();
+  </script>
+</body>
+</html>
