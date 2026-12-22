@@ -169,6 +169,11 @@
       margin-top: 6px;
     }
 
+    .btn-primary:disabled {
+      opacity: 0.6;
+      cursor: wait;
+    }
+
     .btn-success {
       width: 100%;
       padding: 13px;
@@ -384,6 +389,19 @@
       gap: 8px;
     }
 
+    .song-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .song-actions select {
+      width: 108px;
+      padding: 6px 8px;
+      font-size: 13px;
+    }
+
     .staging-row {
       display: grid;
       grid-template-columns: 1fr 118px 34px;
@@ -412,6 +430,11 @@
   </style>
 </head>
 <body>
+  <!-- Extrator oculto oficial do YouTube -->
+  <div style="position:fixed; left:-9999px; top:-9999px; width:1px; height:1px; overflow:hidden;">
+    <div id="yt-extractor"></div>
+  </div>
+
   <div class="container">
     <header>
       <h1 id="app-title" onclick="registerSecretTap()">Toada Music Quiz</h1>
@@ -487,9 +510,9 @@
 
     <!-- ABA 2: CATÁLOGO SECRETO DO CURADOR -->
     <div id="tab-catalog" class="hidden">
-      <!-- IMPORTADOR EM LOTE SEM CHAVE DE API -->
+      <!-- IMPORTADOR EM LOTE NATIVO -->
       <div class="card" style="border-color: var(--accent);">
-        <p class="section-title" style="color: var(--accent);">Importar Álbum Inteiro (Sem Chave de API)</p>
+        <p class="section-title" style="color: var(--accent);">Importar Álbum Inteiro (Direto do YouTube)</p>
         <div style="display:flex; flex-direction:column; gap:8px;">
           <input type="text" id="playlist-url" placeholder="Cole o link da playlist do álbum (youtube.com/playlist?list=...)">
           <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
@@ -497,7 +520,7 @@
               <option value="Garantido">Boi Garantido</option>
               <option value="Caprichoso">Boi Caprichoso</option>
             </select>
-            <input type="number" id="batch-year" placeholder="Ano (ex: 2012)">
+            <input type="number" id="batch-year" placeholder="Ano (ex: 2011)">
           </div>
           <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
             <select id="batch-default-diff">
@@ -530,7 +553,7 @@
       <div class="card">
         <p class="section-title">Publicar para Todos (GitHub)</p>
         <p style="font-size:0.82rem; color:var(--muted); margin-top:0;">
-          Depois de importar um ou mais álbuns, copie o código abaixo e cole por cima no arquivo <strong>toadas.js</strong> no GitHub.
+          Depois de importar ou editar dificuldades, copie o código abaixo e cole por cima no arquivo <strong>toadas.js</strong> no GitHub.
         </p>
         <button class="btn-secondary" onclick="copyCatalogCode()">Copiar código para toadas.js</button>
         <textarea id="export-box" rows="4" class="hidden" style="margin-top:8px; font-size:0.75rem;"></textarea>
@@ -563,7 +586,7 @@
         </details>
       </div>
 
-      <!-- LISTA DO CATÁLOGO -->
+      <!-- LISTA DO CATÁLOGO COM EDIÇÃO INDIVIDUAL -->
       <div class="card">
         <p class="section-title">Toadas no Catálogo (<span id="list-count">0</span>)</p>
         <div id="catalog-list"></div>
@@ -637,6 +660,7 @@
   <script>
     window.TOADAS_INICIAIS = window.TOADAS_INICIAIS || [];
     const STORAGE_KEY = 'toada_quiz_custom_v2';
+    const DIFF_OPTIONS = ['Iniciante', 'Fácil', 'Médio', 'Difícil', 'Especialista'];
 
     let isAdmin = false;
     let secretTaps = 0;
@@ -646,6 +670,10 @@
     let stagingTracks = [];
     let player = null;
     let ytReady = false;
+
+    let extractorPlayer = null;
+    let extractorReady = false;
+    let playlistCallback = null;
 
     let gameState = {
       pool: [],
@@ -717,77 +745,60 @@
         .trim();
     }
 
-    function extractJsonObject(str, startFrom) {
-      const firstBrace = str.indexOf('{', startFrom);
-      if (firstBrace === -1) return null;
-      let depth = 0;
-      let inString = false;
-      let escape = false;
-      for (let i = firstBrace; i < str.length; i++) {
-        const ch = str[i];
-        if (inString) {
-          if (escape) { escape = false; }
-          else if (ch === '\\') { escape = true; }
-          else if (ch === '"') { inString = false; }
-        } else {
-          if (ch === '"') { inString = true; }
-          else if (ch === '{') { depth++; }
-          else if (ch === '}') {
-            depth--;
-            if (depth === 0) return str.slice(firstBrace, i + 1);
-          }
-        }
-      }
-      return null;
-    }
-
-    function parsePlaylistHtml(html, defaultDiff) {
-      const markers = ['var ytInitialData =', 'window["ytInitialData"] ='];
-      let idx = -1;
-      for (const m of markers) {
-        idx = html.indexOf(m);
-        if (idx !== -1) {
-          idx += m.length;
-          break;
-        }
-      }
-      if (idx === -1) return [];
-
-      const jsonStr = extractJsonObject(html, idx);
-      if (!jsonStr) return [];
-
-      const data = JSON.parse(jsonStr);
-      const results = [];
-      const seen = new Set();
-
-      function walk(node) {
-        if (!node || typeof node !== 'object') return;
-        if (node.playlistVideoRenderer) {
-          const r = node.playlistVideoRenderer;
-          const vid = r.videoId;
-          const runs = r.title && r.title.runs;
-          const rawTitle = (runs && runs[0] ? runs[0].text : (r.title && r.title.simpleText)) || '';
-          if (vid && rawTitle && rawTitle !== 'Private video' && rawTitle !== 'Deleted video' && !seen.has(vid)) {
-            seen.add(vid);
-            results.push({
-              titulo: cleanTrackTitle(rawTitle) || rawTitle,
-              youtubeId: vid,
-              dificuldade: defaultDiff
-            });
-          }
+    function loadPlaylistVideoIds(playlistId) {
+      return new Promise((resolve, reject) => {
+        if (!extractorReady || !extractorPlayer) {
+          reject(new Error('O player do YouTube ainda está carregando. Aguarde 2 segundos e tente de novo.'));
           return;
         }
-        if (Array.isArray(node)) {
-          for (let i = 0; i < node.length; i++) walk(node[i]);
-        } else {
-          for (const k in node) {
-            if (Object.prototype.hasOwnProperty.call(node, k)) walk(node[k]);
+
+        const timeout = setTimeout(() => {
+          playlistCallback = null;
+          reject(new Error('Tempo esgotado ao carregar a playlist. Verifique se o link está correto e público.'));
+        }, 12000);
+
+        playlistCallback = {
+          onSuccess: (ids) => {
+            clearTimeout(timeout);
+            playlistCallback = null;
+            resolve(ids);
+          },
+          onError: (msg) => {
+            clearTimeout(timeout);
+            playlistCallback = null;
+            reject(new Error(msg));
+          }
+        };
+
+        extractorPlayer.cuePlaylist({
+          listType: 'playlist',
+          list: playlistId
+        });
+      });
+    }
+
+    async function fetchVideoTitle(vid, fallbackIndex) {
+      try {
+        const res = await fetch(`https://www.youtube.com/oembed?url=https://www.youtube.com/watch?v=${vid}&format=json`);
+        if (res.ok) {
+          const data = await res.json();
+          if (data && data.title) {
+            return cleanTrackTitle(data.title) || data.title;
           }
         }
-      }
+      } catch (e) {}
 
-      walk(data);
-      return results;
+      try {
+        const res2 = await fetch(`https://noembed.com/embed?url=https://www.youtube.com/watch?v=${vid}`);
+        if (res2.ok) {
+          const data2 = await res2.json();
+          if (data2 && data2.title) {
+            return cleanTrackTitle(data2.title) || data2.title;
+          }
+        }
+      } catch (e) {}
+
+      return `Faixa ${fallbackIndex + 1}`;
     }
 
     async function fetchPlaylist() {
@@ -801,40 +812,40 @@
 
       const btn = document.getElementById('btn-fetch-pl');
       btn.disabled = true;
-      btn.textContent = 'Buscando faixas...';
-
-      const targetUrl = `https://www.youtube.com/playlist?list=${encodeURIComponent(playlistId)}&hl=pt`;
+      btn.textContent = 'Carregando playlist...';
 
       try {
-        let html = '';
-        try {
-          const res1 = await fetch(`https://api.allorigins.win/get?url=${encodeURIComponent(targetUrl)}`);
-          const data1 = await res1.json();
-          if (data1 && data1.contents) html = data1.contents;
-        } catch (e) {}
+        const rawIds = await loadPlaylistVideoIds(playlistId);
+        const uniqueIds = Array.from(new Set(rawIds || [])).filter(Boolean);
 
-        if (!html) {
-          const res2 = await fetch(`https://corsproxy.io/?${encodeURIComponent(targetUrl)}`);
-          html = await res2.text();
+        if (uniqueIds.length === 0) {
+          throw new Error('Nenhuma faixa encontrada nessa playlist.');
         }
 
-        const items = parsePlaylistHtml(html, defaultDiff);
+        btn.textContent = `Buscando nomes (${uniqueIds.length} faixas)...`;
 
-        if (items.length === 0) {
-          alert('Não consegui ler essa playlist automaticamente (pode ser privada). Use a opção "colar lista de links" logo abaixo.');
-        } else {
-          stagingTracks = items;
-          renderStaging();
-        }
+        const items = await Promise.all(
+          uniqueIds.map(async (vid, idx) => {
+            const titulo = await fetchVideoTitle(vid, idx);
+            return {
+              titulo,
+              youtubeId: vid,
+              dificuldade: defaultDiff
+            };
+          })
+        );
+
+        stagingTracks = items;
+        renderStaging();
       } catch (err) {
-        alert('Erro de conexão ao buscar a playlist. Tente novamente ou use a caixa de colar links.');
+        alert(err.message || 'Não foi possível ler essa playlist.');
       } finally {
         btn.disabled = false;
         btn.textContent = 'Puxar Todas as Faixas';
       }
     }
 
-    function parseBulkText() {
+    async function parseBulkText() {
       const raw = document.getElementById('bulk-paste-box').value.trim();
       const defaultDiff = document.getElementById('batch-default-diff').value;
       if (!raw) {
@@ -843,28 +854,35 @@
       }
 
       const lines = raw.split(/\r?\n/);
-      const items = [];
+      const entries = [];
       const seen = new Set();
 
-      lines.forEach((line, idx) => {
+      lines.forEach((line) => {
         const vid = extrairYoutubeId(line);
         if (vid && !seen.has(vid)) {
           seen.add(vid);
           const cleaned = cleanTrackTitle(
             line.replace(/https?:\/\/\S+/g, '').replace(/[|•]/g, ' ')
           );
-          items.push({
-            titulo: cleaned || `Faixa ${items.length + 1}`,
-            youtubeId: vid,
-            dificuldade: defaultDiff
-          });
+          entries.push({ vid, cleaned });
         }
       });
 
-      if (items.length === 0) {
+      if (entries.length === 0) {
         alert('Nenhum link do YouTube válido encontrado no texto colado.');
         return;
       }
+
+      const items = await Promise.all(
+        entries.map(async (e, idx) => {
+          const titulo = e.cleaned || (await fetchVideoTitle(e.vid, idx));
+          return {
+            titulo,
+            youtubeId: e.vid,
+            dificuldade: defaultDiff
+          };
+        })
+      );
 
       stagingTracks = items;
       renderStaging();
@@ -881,13 +899,12 @@
       }
 
       area.classList.remove('hidden');
-      const diffs = ['Iniciante', 'Fácil', 'Médio', 'Difícil', 'Especialista'];
 
       list.innerHTML = stagingTracks.map((t, i) => `
         <div class="staging-row">
           <input type="text" value="${t.titulo.replace(/"/g, '&quot;')}" onchange="stagingTracks[${i}].titulo = this.value.trim()">
           <select onchange="stagingTracks[${i}].dificuldade = this.value">
-            ${diffs.map(d => `<option value="${d}" ${t.dificuldade === d ? 'selected' : ''}>${d}</option>`).join('')}
+            ${DIFF_OPTIONS.map(d => `<option value="${d}" ${t.dificuldade === d ? 'selected' : ''}>${d}</option>`).join('')}
           </select>
           <button class="del-btn" onclick="removeStaging(${i})">X</button>
         </div>
@@ -967,13 +984,37 @@
       }
       list.innerHTML = catalog.map((s, idx) => `
         <div class="song-row">
-          <div>
+          <div style="min-width:0; flex:1;">
             <strong>${s.titulo}</strong> ${s.ano ? `<span style="color:var(--accent);">(${s.ano})</span>` : ''}<br>
-            <span style="color:var(--muted); font-size:0.78rem;">${s.boi} • ${s.dificuldade} ${s.info ? '• ' + s.info : ''}</span>
+            <span style="color:var(--muted); font-size:0.78rem;">${s.boi}${s.info ? ' • ' + s.info : ''}</span>
           </div>
-          <button class="del-btn" onclick="removeSong(${idx})">Remover</button>
+          <div class="song-actions">
+            <select onchange="updateSongDiff(${idx}, this.value)">
+              ${DIFF_OPTIONS.map(d => `<option value="${d}" ${s.dificuldade === d ? 'selected' : ''}>${d}</option>`).join('')}
+            </select>
+            <button class="del-btn" onclick="removeSong(${idx})">X</button>
+          </div>
         </div>
       `).join('');
+    }
+
+    function updateSongDiff(idx, newDiff) {
+      const target = catalog[idx];
+      if (!target) return;
+      target.dificuldade = newDiff;
+
+      let saved = [];
+      try { saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]'); } catch (e) {}
+
+      const key = target.youtubeId + '_' + normalizeText(target.titulo);
+      const existingIdx = saved.findIndex(s => (extrairYoutubeId(s.youtubeId || s.url) + '_' + normalizeText(s.titulo)) === key);
+
+      if (existingIdx !== -1) {
+        saved[existingIdx].dificuldade = newDiff;
+      } else {
+        saved.push({ ...target });
+      }
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(saved));
     }
 
     function addSong() {
@@ -1066,6 +1107,31 @@
         events: {
           onReady: () => { ytReady = true; },
           onStateChange: onPlayerStateChange
+        }
+      });
+
+      extractorPlayer = new YT.Player('yt-extractor', {
+        height: '1',
+        width: '1',
+        playerVars: { playsinline: 1 },
+        events: {
+          onReady: () => { extractorReady = true; },
+          onStateChange: (e) => {
+            if (playlistCallback && (e.data === YT.PlayerState.CUED || e.data === YT.PlayerState.PLAYING)) {
+              setTimeout(() => {
+                if (!playlistCallback) return;
+                const list = extractorPlayer.getPlaylist();
+                if (list && list.length > 0) {
+                  playlistCallback.onSuccess(list);
+                }
+              }, 350);
+            }
+          },
+          onError: () => {
+            if (playlistCallback) {
+              playlistCallback.onError('O YouTube recusou essa playlist (pode ser privada ou restrita).');
+            }
+          }
         }
       });
     }
