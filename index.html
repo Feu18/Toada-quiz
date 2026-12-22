@@ -169,6 +169,19 @@
       margin-top: 6px;
     }
 
+    .btn-success {
+      width: 100%;
+      padding: 13px;
+      border: none;
+      border-radius: 12px;
+      background: var(--success);
+      color: #091510;
+      font-size: 0.95rem;
+      font-weight: 700;
+      cursor: pointer;
+      margin-top: 8px;
+    }
+
     .btn-secondary {
       width: 100%;
       padding: 12px;
@@ -283,7 +296,7 @@
 
     input[type="text"], input[type="number"], select, textarea {
       width: 100%;
-      padding: 12px;
+      padding: 11px 12px;
       border-radius: 10px;
       border: 1px solid var(--border);
       background: var(--card-2);
@@ -371,13 +384,29 @@
       gap: 8px;
     }
 
+    .staging-row {
+      display: grid;
+      grid-template-columns: 1fr 118px 34px;
+      gap: 6px;
+      align-items: center;
+      padding: 8px 0;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .staging-row input[type="text"],
+    .staging-row select {
+      padding: 8px;
+      font-size: 14px;
+    }
+
     .del-btn {
       background: var(--danger);
       color: #fff;
       border: none;
-      border-radius: 6px;
-      padding: 4px 8px;
-      font-size: 0.75rem;
+      border-radius: 8px;
+      padding: 7px 9px;
+      font-size: 0.8rem;
+      font-weight: 700;
       cursor: pointer;
     }
   </style>
@@ -389,7 +418,7 @@
       <p>Festival Folclórico de Parintins • Acervo: <span id="public-count">0</span> toadas</p>
     </header>
 
-    <!-- ABA OCULTA DO CURADOR (Só aparece com ?admin=1 ou 5 toques no título) -->
+    <!-- ABA OCULTA DO CURADOR -->
     <div class="tabs hidden" id="admin-tabs">
       <button class="tab-btn active" onclick="switchTab('config')">Configurar Jogo</button>
       <button class="tab-btn" onclick="switchTab('catalog')">Curador (<span id="total-count">0</span>)</button>
@@ -458,39 +487,83 @@
 
     <!-- ABA 2: CATÁLOGO SECRETO DO CURADOR -->
     <div id="tab-catalog" class="hidden">
-      <div class="card">
-        <p class="section-title">Adicionar Toada ao Acervo</p>
+      <!-- IMPORTADOR EM LOTE SEM CHAVE DE API -->
+      <div class="card" style="border-color: var(--accent);">
+        <p class="section-title" style="color: var(--accent);">Importar Álbum Inteiro (Sem Chave de API)</p>
         <div style="display:flex; flex-direction:column; gap:8px;">
-          <input type="text" id="new-title" placeholder="Nome da toada (ex: Lamento de Raça)">
-          <input type="text" id="new-url" placeholder="Cole o link do YouTube ou ID (11 letras)">
+          <input type="text" id="playlist-url" placeholder="Cole o link da playlist do álbum (youtube.com/playlist?list=...)">
           <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
-            <select id="new-boi">
+            <select id="batch-boi">
               <option value="Garantido">Boi Garantido</option>
               <option value="Caprichoso">Boi Caprichoso</option>
             </select>
-            <input type="number" id="new-year" placeholder="Ano (ex: 2013)">
+            <input type="number" id="batch-year" placeholder="Ano (ex: 2012)">
           </div>
-          <select id="new-diff">
-            <option value="Iniciante">Iniciante (Clássico de arena)</option>
-            <option value="Fácil">Fácil</option>
-            <option value="Médio" selected>Médio</option>
-            <option value="Difícil">Difícil</option>
-            <option value="Especialista">Especialista (Lado B / Relíquia)</option>
-          </select>
-          <input type="text" id="new-info" placeholder="Compositor / Levantador / Álbum (opcional)">
-          <button class="btn-primary" onclick="addSong()">Salvar Toada no Rascunho</button>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+            <select id="batch-default-diff">
+              <option value="Iniciante">Padrão: Iniciante</option>
+              <option value="Fácil">Padrão: Fácil</option>
+              <option value="Médio" selected>Padrão: Médio</option>
+              <option value="Difícil">Padrão: Difícil</option>
+              <option value="Especialista">Padrão: Especialista</option>
+            </select>
+            <input type="text" id="batch-info" placeholder="Álbum (opcional)">
+          </div>
+          <button class="btn-primary" id="btn-fetch-pl" onclick="fetchPlaylist()">Puxar Todas as Faixas</button>
+
+          <details style="margin-top:4px;">
+            <summary style="font-size:0.8rem; color:var(--muted); cursor:pointer;">Alternativa: colar lista de links de uma vez</summary>
+            <textarea id="bulk-paste-box" rows="4" placeholder="Cole aqui vários links ou linhas com nome + link do YouTube..." style="margin-top:8px; font-size:14px;"></textarea>
+            <button class="btn-secondary" onclick="parseBulkText()">Extrair Links Colados</button>
+          </details>
+        </div>
+
+        <!-- LISTA DE REVISÃO RÁPIDA -->
+        <div id="staging-area" class="hidden" style="margin-top:14px; border-top:1px solid var(--border); padding-top:12px;">
+          <p class="section-title">Revisar Dificuldades (<span id="staging-count">0</span> faixas)</p>
+          <div id="staging-list"></div>
+          <button class="btn-success" onclick="commitStaging()">Adicionar Todas ao Rascunho</button>
         </div>
       </div>
 
+      <!-- PUBLICAR NO GITHUB -->
       <div class="card">
         <p class="section-title">Publicar para Todos (GitHub)</p>
         <p style="font-size:0.82rem; color:var(--muted); margin-top:0;">
-          Quando terminar de adicionar as toadas aqui, copie o código abaixo e cole no arquivo <strong>toadas.js</strong> no seu GitHub para liberar para todo mundo.
+          Depois de importar um ou mais álbuns, copie o código abaixo e cole por cima no arquivo <strong>toadas.js</strong> no GitHub.
         </p>
         <button class="btn-secondary" onclick="copyCatalogCode()">Copiar código para toadas.js</button>
         <textarea id="export-box" rows="4" class="hidden" style="margin-top:8px; font-size:0.75rem;"></textarea>
       </div>
 
+      <!-- CADASTRO AVULSO (RECOLHIDO) -->
+      <div class="card">
+        <details>
+          <summary class="section-title" style="cursor:pointer; margin:0;">+ Adicionar 1 Toada Avulsa (Manual)</summary>
+          <div style="display:flex; flex-direction:column; gap:8px; margin-top:12px;">
+            <input type="text" id="new-title" placeholder="Nome da toada">
+            <input type="text" id="new-url" placeholder="Link do YouTube ou ID (11 letras)">
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+              <select id="new-boi">
+                <option value="Garantido">Boi Garantido</option>
+                <option value="Caprichoso">Boi Caprichoso</option>
+              </select>
+              <input type="number" id="new-year" placeholder="Ano (ex: 2013)">
+            </div>
+            <select id="new-diff">
+              <option value="Iniciante">Iniciante</option>
+              <option value="Fácil">Fácil</option>
+              <option value="Médio" selected>Médio</option>
+              <option value="Difícil">Difícil</option>
+              <option value="Especialista">Especialista</option>
+            </select>
+            <input type="text" id="new-info" placeholder="Compositor / Levantador / Álbum (opcional)">
+            <button class="btn-secondary" onclick="addSong()">Salvar Toada Avulsa</button>
+          </div>
+        </details>
+      </div>
+
+      <!-- LISTA DO CATÁLOGO -->
       <div class="card">
         <p class="section-title">Toadas no Catálogo (<span id="list-count">0</span>)</p>
         <div id="catalog-list"></div>
@@ -570,6 +643,7 @@
     let secretTapTimer = null;
 
     let catalog = [];
+    let stagingTracks = [];
     let player = null;
     let ytReady = false;
 
@@ -618,12 +692,244 @@
       return m ? m[1] : '';
     }
 
+    function extrairPlaylistId(input) {
+      if (!input) return '';
+      const str = input.trim();
+      if (/^[a-zA-Z0-9_-]{12,}$/.test(str) && !str.includes('http')) return str;
+      const m = str.match(/[?&]list=([a-zA-Z0-9_-]+)/);
+      return m ? m[1] : '';
+    }
+
+    function cleanTrackTitle(raw) {
+      return (raw || '')
+        .replace(/^\d{1,2}\s*[-–—.)]\s*/, '')
+        .replace(/\((?:audio|áudio|oficial|official|video|vídeo|ao vivo|live|dvd|cd|hd|4k|lyric|faixa).*?\)/gi, '')
+        .replace(/\[.*?\]/g, '')
+        .replace(/\s*[-–—|]\s*(?:boi\s+)?(?:garantido|caprichoso).*$/i, '')
+        .trim();
+    }
+
     function normalizeText(str) {
       return (str || '')
         .normalize('NFD')
         .replace(/[\u0300-\u036f]/g, '')
         .toLowerCase()
         .trim();
+    }
+
+    function extractJsonObject(str, startFrom) {
+      const firstBrace = str.indexOf('{', startFrom);
+      if (firstBrace === -1) return null;
+      let depth = 0;
+      let inString = false;
+      let escape = false;
+      for (let i = firstBrace; i < str.length; i++) {
+        const ch = str[i];
+        if (inString) {
+          if (escape) { escape = false; }
+          else if (ch === '\\') { escape = true; }
+          else if (ch === '"') { inString = false; }
+        } else {
+          if (ch === '"') { inString = true; }
+          else if (ch === '{') { depth++; }
+          else if (ch === '}') {
+            depth--;
+            if (depth === 0) return str.slice(firstBrace, i + 1);
+          }
+        }
+      }
+      return null;
+    }
+
+    function parsePlaylistHtml(html, defaultDiff) {
+      const markers = ['var ytInitialData =', 'window["ytInitialData"] ='];
+      let idx = -1;
+      for (const m of markers) {
+        idx = html.indexOf(m);
+        if (idx !== -1) {
+          idx += m.length;
+          break;
+        }
+      }
+      if (idx === -1) return [];
+
+      const jsonStr = extractJsonObject(html, idx);
+      if (!jsonStr) return [];
+
+      const data = JSON.parse(jsonStr);
+      const results = [];
+      const seen = new Set();
+
+      function walk(node) {
+        if (!node || typeof node !== 'object') return;
+        if (node.playlistVideoRenderer) {
+          const r = node.playlistVideoRenderer;
+          const vid = r.videoId;
+          const runs = r.title && r.title.runs;
+          const rawTitle = (runs && runs[0] ? runs[0].text : (r.title && r.title.simpleText)) || '';
+          if (vid && rawTitle && rawTitle !== 'Private video' && rawTitle !== 'Deleted video' && !seen.has(vid)) {
+            seen.add(vid);
+            results.push({
+              titulo: cleanTrackTitle(rawTitle) || rawTitle,
+              youtubeId: vid,
+              dificuldade: defaultDiff
+            });
+          }
+          return;
+        }
+        if (Array.isArray(node)) {
+          for (let i = 0; i < node.length; i++) walk(node[i]);
+        } else {
+          for (const k in node) {
+            if (Object.prototype.hasOwnProperty.call(node, k)) walk(node[k]);
+          }
+        }
+      }
+
+      walk(data);
+      return results;
+    }
+
+    async function fetchPlaylist() {
+      const playlistId = extrairPlaylistId(document.getElementById('playlist-url').value);
+      const defaultDiff = document.getElementById('batch-default-diff').value;
+
+      if (!playlistId) {
+        alert('Cole um link válido de playlist do YouTube (precisa ter list=...).');
+        return;
+      }
+
+      const btn = document.getElementById('btn-fetch-pl');
+      btn.disabled = true;
+      btn.textContent = 'Buscando faixas...';
+
+      const targetUrl = `https://www.youtube.com/playlist?list=${encodeURIComponent(playlistId)}&hl=pt`;
+
+      try {
+        let html = '';
+        try {
+          const res1 = await fetch(`https://api.allorigins.win/get?url=${encodeURIComponent(targetUrl)}`);
+          const data1 = await res1.json();
+          if (data1 && data1.contents) html = data1.contents;
+        } catch (e) {}
+
+        if (!html) {
+          const res2 = await fetch(`https://corsproxy.io/?${encodeURIComponent(targetUrl)}`);
+          html = await res2.text();
+        }
+
+        const items = parsePlaylistHtml(html, defaultDiff);
+
+        if (items.length === 0) {
+          alert('Não consegui ler essa playlist automaticamente (pode ser privada). Use a opção "colar lista de links" logo abaixo.');
+        } else {
+          stagingTracks = items;
+          renderStaging();
+        }
+      } catch (err) {
+        alert('Erro de conexão ao buscar a playlist. Tente novamente ou use a caixa de colar links.');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Puxar Todas as Faixas';
+      }
+    }
+
+    function parseBulkText() {
+      const raw = document.getElementById('bulk-paste-box').value.trim();
+      const defaultDiff = document.getElementById('batch-default-diff').value;
+      if (!raw) {
+        alert('Cole os links ou textos das faixas primeiro.');
+        return;
+      }
+
+      const lines = raw.split(/\r?\n/);
+      const items = [];
+      const seen = new Set();
+
+      lines.forEach((line, idx) => {
+        const vid = extrairYoutubeId(line);
+        if (vid && !seen.has(vid)) {
+          seen.add(vid);
+          const cleaned = cleanTrackTitle(
+            line.replace(/https?:\/\/\S+/g, '').replace(/[|•]/g, ' ')
+          );
+          items.push({
+            titulo: cleaned || `Faixa ${items.length + 1}`,
+            youtubeId: vid,
+            dificuldade: defaultDiff
+          });
+        }
+      });
+
+      if (items.length === 0) {
+        alert('Nenhum link do YouTube válido encontrado no texto colado.');
+        return;
+      }
+
+      stagingTracks = items;
+      renderStaging();
+    }
+
+    function renderStaging() {
+      const area = document.getElementById('staging-area');
+      const list = document.getElementById('staging-list');
+      document.getElementById('staging-count').textContent = stagingTracks.length;
+
+      if (stagingTracks.length === 0) {
+        area.classList.add('hidden');
+        return;
+      }
+
+      area.classList.remove('hidden');
+      const diffs = ['Iniciante', 'Fácil', 'Médio', 'Difícil', 'Especialista'];
+
+      list.innerHTML = stagingTracks.map((t, i) => `
+        <div class="staging-row">
+          <input type="text" value="${t.titulo.replace(/"/g, '&quot;')}" onchange="stagingTracks[${i}].titulo = this.value.trim()">
+          <select onchange="stagingTracks[${i}].dificuldade = this.value">
+            ${diffs.map(d => `<option value="${d}" ${t.dificuldade === d ? 'selected' : ''}>${d}</option>`).join('')}
+          </select>
+          <button class="del-btn" onclick="removeStaging(${i})">X</button>
+        </div>
+      `).join('');
+    }
+
+    function removeStaging(idx) {
+      stagingTracks.splice(idx, 1);
+      renderStaging();
+    }
+
+    function commitStaging() {
+      if (stagingTracks.length === 0) return;
+      const boi = document.getElementById('batch-boi').value;
+      const anoRaw = document.getElementById('batch-year').value.trim();
+      const ano = anoRaw ? parseInt(anoRaw, 10) : null;
+      const info = document.getElementById('batch-info').value.trim();
+
+      let saved = [];
+      try { saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]'); } catch (e) {}
+
+      stagingTracks.forEach(t => {
+        if (t.titulo && t.youtubeId) {
+          saved.push({
+            titulo: t.titulo,
+            boi,
+            ano,
+            dificuldade: t.dificuldade,
+            info,
+            youtubeId: t.youtubeId
+          });
+        }
+      });
+
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(saved));
+      const addedCount = stagingTracks.length;
+      stagingTracks = [];
+      renderStaging();
+      document.getElementById('playlist-url').value = '';
+      document.getElementById('bulk-paste-box').value = '';
+      loadCatalog();
+      alert(`${addedCount} toadas adicionadas ao rascunho!`);
     }
 
     function loadCatalog() {
@@ -656,7 +962,7 @@
       document.getElementById('list-count').textContent = catalog.length;
       const list = document.getElementById('catalog-list');
       if (catalog.length === 0) {
-        list.innerHTML = '<p style="color:var(--muted); font-size:0.85rem;">Nenhuma toada válida cadastrada ainda. Adicione links do YouTube acima!</p>';
+        list.innerHTML = '<p style="color:var(--muted); font-size:0.85rem;">Nenhuma toada cadastrada ainda.</p>';
         return;
       }
       list.innerHTML = catalog.map((s, idx) => `
@@ -693,7 +999,7 @@
       document.getElementById('new-url').value = '';
       document.getElementById('new-info').value = '';
       loadCatalog();
-      alert('Toada salva! Lembre-se de exportar para o toadas.js quando terminar o lote.');
+      alert('Toada salva no rascunho!');
     }
 
     function removeSong(idx) {
